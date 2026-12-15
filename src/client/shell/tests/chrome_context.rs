@@ -527,3 +527,86 @@ fn close_confirmation_error_becomes_client_owned_overlay_and_stable_workspace_cl
             if params.workspace_id == "ws_1" && !params.close_group
     ));
 }
+
+fn tab_bar_shell(visible: bool, position: crate::config::TabBarPositionConfig) -> ClientShellState {
+    let mut config = ClientShellConfig::from_config(&Config::default());
+    config.tab_bar_visible = visible;
+    config.tab_bar_position = position;
+    let mut state = ClientShellState::new(config);
+    let mut projected = snapshot();
+    let mut second = projected.tabs[0].clone();
+    second.tab_id = "tab_2".into();
+    second.number = 2;
+    second.label = "2".into();
+    second.focused = false;
+    projected.tabs.push(second);
+    projected.tab_bar_right = vec![crate::protocol::ClientShellTabStatusSegment {
+        text: "STATUS".into(),
+        accent: false,
+    }];
+    state.set_snapshot(Box::new(projected));
+    state.set_pane_surface(surface());
+    state
+}
+
+#[test]
+fn hidden_tab_bar_reserves_no_row_and_keeps_tab_hits_empty() {
+    use crate::config::TabBarPositionConfig;
+
+    for position in [TabBarPositionConfig::Top, TabBarPositionConfig::Bottom] {
+        let mut shown = tab_bar_shell(true, position);
+        let frame = shown.compose(106, 20).expect("visible tab row");
+        assert!(!shown.layout(106, 20).tab_bar.is_empty());
+        assert_eq!(shown.hits.tabs.len(), 2);
+        assert!(frame_rows(&frame).iter().any(|row| row.contains("STATUS")));
+
+        let mut hidden = tab_bar_shell(false, position);
+        let layout = hidden.layout(106, 20);
+        assert!(layout.tab_bar.is_empty(), "{position:?}");
+        assert_eq!(layout.pane_surface.y, 0, "{position:?}");
+        assert_eq!(layout.pane_surface.height, 20, "{position:?}");
+        assert_eq!(hidden.surface_size(106, 20).rows, 20, "{position:?}");
+
+        let frame = hidden.compose(106, 20).expect("hidden tab row");
+        assert!(hidden.hits.tabs.is_empty(), "{position:?}");
+        assert!(hidden.hits.new_tab.is_empty(), "{position:?}");
+        assert!(hidden.hits.tab_scroll_left.is_empty(), "{position:?}");
+        assert!(hidden.hits.tab_scroll_right.is_empty(), "{position:?}");
+        assert!(
+            !frame_rows(&frame).iter().any(|row| row.contains("STATUS")),
+            "{position:?}: tab_bar_right status drawn without its row"
+        );
+    }
+
+    // With no bottom tab row to replace, mode bars fall back to the pane surface's last row.
+    let mut hidden = tab_bar_shell(false, TabBarPositionConfig::Bottom);
+    let mut projected = hidden.snapshot.as_deref().expect("snapshot").clone();
+    projected.update_available = Some("0.8.3".into());
+    hidden.set_snapshot(Box::new(projected));
+    hidden.mode = ClientShellMode::Navigate;
+    let frame = hidden.compose(106, 20).expect("navigate without tab row");
+    assert!(frame_rows(&frame)[19].contains("update ready"));
+    assert!(hidden.hits.tabs.is_empty());
+}
+
+#[test]
+fn live_reload_of_tab_bar_visible_changes_the_surface_size() {
+    let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+    state.set_snapshot(Box::new(snapshot()));
+    let shown = state.surface_size(106, 20);
+    assert_eq!(shown.rows, 19);
+
+    let mut hidden = Config::default();
+    hidden.ui.tab_bar_visible = false;
+    assert!(state.config.apply_live_config(&hidden, &[], &[]).is_empty());
+    let without_row = state.surface_size(106, 20);
+    assert_eq!(without_row.cols, shown.cols);
+    assert_eq!(without_row.rows, shown.rows + 1);
+    assert!(state.layout(106, 20).tab_bar.is_empty());
+
+    assert!(state
+        .config
+        .apply_live_config(&Config::default(), &[], &[])
+        .is_empty());
+    assert_eq!(state.surface_size(106, 20), shown);
+}

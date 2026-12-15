@@ -1000,6 +1000,12 @@
           "description": "Show agent labels in split pane borders when no manual pane label is set."
         },
         {
+          "key": "ui.tab_bar_visible",
+          "type": "boolean",
+          "default": "true",
+          "description": "Draw the desktop tab row with its right-side status. Set false to hide it; tab keybindings and the API keep working."
+        },
+        {
           "key": "ui.hide_tab_bar_when_single_tab",
           "type": "boolean",
           "default": "false",

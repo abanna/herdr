@@ -980,6 +980,8 @@ pub struct UiConfig {
     pub pane_gaps: bool,
     /// Show agent labels in split pane borders when no manual pane label is set. Default: false.
     pub show_agent_labels_on_pane_borders: bool,
+    /// Draw the desktop tab row, with its right-side status. Default: true.
+    pub tab_bar_visible: bool,
     /// Hide the tab row when the workspace has one tab. Default: false.
     pub hide_tab_bar_when_single_tab: bool,
     /// Desktop tab row placement. Default: top.
@@ -1218,6 +1220,7 @@ impl Default for UiConfig {
             pane_scrollbars: true,
             pane_gaps: true,
             show_agent_labels_on_pane_borders: false,
+            tab_bar_visible: true,
             hide_tab_bar_when_single_tab: false,
             tab_bar_position: TabBarPositionConfig::Top,
             tab_bar_right: Vec::new(),
@@ -1691,6 +1694,19 @@ mobile_width_threshold = 96
         assert_eq!(config.ui.sidebar_min_width, 12);
         assert_eq!(config.ui.sidebar_max_width, 80);
         assert_eq!(config.ui.mobile_width_threshold, 96);
+    }
+
+    #[test]
+    fn tab_bar_visible_defaults_on_and_parses_off() {
+        let default_config = Config::default();
+        assert!(default_config.ui.tab_bar_visible);
+
+        let toml = r#"
+[ui]
+tab_bar_visible = false
+"#;
+        let config: Config = toml::from_str(toml).unwrap();
+        assert!(!config.ui.tab_bar_visible);
     }
 
     #[test]

@@ -311,6 +311,10 @@ const DEFAULT_CONFIG: &str = r##"# herdr configuration
 # Show detected/reported agent labels in split pane borders when no manual pane name is set.
 # show_agent_labels_on_pane_borders = false
 
+# Draw the desktop tab row. Set false to hide it, with its tab_bar_right status;
+# tab keybindings and the API keep working.
+# tab_bar_visible = true
+
 # Hide the tab row when a workspace has exactly one tab.
 # New tabs can still be created with the configured keybinding.
 # hide_tab_bar_when_single_tab = false
