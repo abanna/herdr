@@ -189,6 +189,7 @@ pub(crate) fn keybind_help_groups(
                     "resize pane right",
                 ),
                 entry(binding_label(&keybinds.toggle_sidebar), "toggle sidebar"),
+                entry(binding_label(&keybinds.toggle_tab_bar), "toggle tab bar"),
                 entry(binding_label(&keybinds.focus_pane_left), "focus pane left"),
                 entry(binding_label(&keybinds.focus_pane_down), "focus pane down"),
                 entry(binding_label(&keybinds.focus_pane_up), "focus pane up"),
@@ -299,6 +300,23 @@ mod tests {
         assert_eq!(filtered.len(), 1);
         assert_eq!(filtered[0].1[0].1, "close pane");
         assert!(filter_keybind_help_groups(groups(), "panes").is_empty());
+    }
+
+    #[test]
+    fn help_lists_toggle_tab_bar_unset_until_bound() {
+        let label_of = |keybinds: &Keybinds| {
+            keybind_help_groups(keybinds, &[])
+                .into_iter()
+                .flat_map(|(_, entries)| entries)
+                .find(|(_, label)| label == "toggle tab bar")
+                .map(|(key, _)| key)
+        };
+        assert_eq!(label_of(&Keybinds::default()).as_deref(), Some("unset"));
+
+        let config: crate::config::Config =
+            toml::from_str("[keys]\ntoggle_tab_bar = \"prefix+shift+b\"").unwrap();
+        let bound = label_of(&config.keybinds()).expect("toggle tab bar entry");
+        assert_ne!(bound, "unset");
     }
 
     #[test]

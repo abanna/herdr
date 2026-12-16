@@ -527,3 +527,66 @@ fn close_confirmation_error_becomes_client_owned_overlay_and_stable_workspace_cl
             if params.workspace_id == "ws_1" && !params.close_group
     ));
 }
+
+#[test]
+fn toggle_tab_bar_hides_and_restores_the_row_and_resizes_panes() {
+    use crate::config::TabBarPositionConfig;
+
+    let toggle = |state: &mut ClientShellState| {
+        let mut outcome = ClientShellInput::default();
+        state.record_binding(
+            crate::input::KeybindMatch::Action(crate::input::KeybindAction::ToggleTabBar),
+            &mut outcome,
+        );
+        assert!(outcome.repaint);
+        assert!(outcome.resize);
+    };
+    let shows_status =
+        |frame: &FrameData| frame_rows(frame).iter().any(|row| row.contains("STATUS"));
+
+    for position in [TabBarPositionConfig::Top, TabBarPositionConfig::Bottom] {
+        let mut config = ClientShellConfig::from_config(&Config::default());
+        config.tab_bar_position = position;
+        let mut state = ClientShellState::new(config);
+        let mut projected = snapshot();
+        projected.tab_bar_right = vec![crate::protocol::ClientShellTabStatusSegment {
+            text: "STATUS".into(),
+            accent: false,
+        }];
+        state.set_snapshot(Box::new(projected));
+        state.set_pane_surface(surface());
+        let shown = state.surface_size(106, 20);
+        let frame = state.compose(106, 20).expect("tab row shown");
+        assert_eq!(state.hits.tabs.len(), 1, "{position:?}");
+        assert!(shows_status(&frame), "{position:?}");
+
+        toggle(&mut state);
+        // The server answers the resize with a new pane surface.
+        state.set_pane_surface(surface());
+        assert!(state.layout(106, 20).tab_bar.is_empty(), "{position:?}");
+        let hidden = state.surface_size(106, 20);
+        assert_eq!(hidden.cols, shown.cols, "{position:?}");
+        assert_eq!(hidden.rows, shown.rows + 1, "{position:?}");
+        let frame = state.compose(106, 20).expect("tab row hidden");
+        assert!(state.hits.tabs.is_empty(), "{position:?}");
+        assert!(state.hits.new_tab.is_empty(), "{position:?}");
+        assert!(!shows_status(&frame), "{position:?}");
+
+        if position == TabBarPositionConfig::Bottom {
+            // With no bottom tab row to replace, mode bars use the pane surface's last row.
+            let mut update = state.snapshot.as_deref().expect("snapshot").clone();
+            update.update_available = Some("0.8.3".into());
+            state.set_snapshot(Box::new(update));
+            state.mode = ClientShellMode::Navigate;
+            let frame = state.compose(106, 20).expect("navigate without tab row");
+            assert!(frame_rows(&frame)[19].contains("update ready"));
+            state.mode = ClientShellMode::Terminal;
+        }
+
+        toggle(&mut state);
+        state.set_pane_surface(surface());
+        assert_eq!(state.surface_size(106, 20), shown, "{position:?}");
+        state.compose(106, 20).expect("tab row restored");
+        assert_eq!(state.hits.tabs.len(), 1, "{position:?}");
+    }
+}

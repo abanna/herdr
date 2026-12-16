@@ -842,6 +842,12 @@
           "description": "Toggle sidebar collapse."
         },
         {
+          "key": "keys.toggle_tab_bar",
+          "type": "keybinding",
+          "default": "unset",
+          "description": "Show or hide the desktop tab row in this client. Unset by default; the choice is not saved."
+        },
+        {
           "key": "keys.indexed.tabs",
           "type": "string",
           "default": "unset",
