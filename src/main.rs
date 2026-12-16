@@ -318,6 +318,11 @@ const DEFAULT_CONFIG: &str = r##"# herdr configuration
 # Desktop tab row placement: "top" or "bottom".
 # tab_bar_position = "top"
 
+# Where the tab_bar_right status is drawn: "with_tabs" (on the tab row), or "top" or
+# "bottom" for a row of its own. With tab_bar_position = "bottom", "top" puts the
+# status on top and the tabs at the bottom. The row stays when no entry is visible.
+# tab_bar_status_position = "with_tabs"
+
 # Ordered status entries at the right edge of the desktop tab bar.
 # Supported types: zoom, hostname, datetime, text, and command.
 # Hostname, datetime, and command entries resolve on the Herdr server.

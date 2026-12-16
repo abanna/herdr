@@ -20,6 +20,7 @@ pub(crate) struct ClientShellConfig {
     pub(super) sidebar_collapsed_mode: SidebarCollapsedModeConfig,
     pub(super) mobile_width_threshold: u16,
     pub(super) tab_bar_position: TabBarPositionConfig,
+    pub(super) tab_bar_status_position: crate::config::TabBarStatusPositionConfig,
     pub(super) hide_tab_bar_when_single_tab: bool,
     pub(super) spaces: SpacesSidebarConfig,
     pub(super) agents: crate::config::AgentsSidebarConfig,
@@ -57,6 +58,8 @@ pub(crate) struct ClientShellConfig {
 pub(super) struct ClientShellLayout {
     pub sidebar: Rect,
     pub tab_bar: Rect,
+    /// The tab_bar_right status on a row of its own; empty while it shares the tab row.
+    pub status_bar: Rect,
     pub mobile_header: Rect,
     pub pane_surface: Rect,
 }

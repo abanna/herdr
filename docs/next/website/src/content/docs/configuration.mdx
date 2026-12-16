@@ -315,6 +315,8 @@ The sidebar is the main Herdr dashboard. Search `ui.` in the [Config reference](
 
 Set `tab_bar_position = "bottom"` under `[ui]` to place the desktop tab row below the terminal panes. Prefix, Navigate, Copy, and Resize mode bars temporarily replace the bottom tab row while active. The default is `"top"`.
 
+Set `tab_bar_status_position = "top"` or `"bottom"` under `[ui]` to draw the `tab_bar_right` status area on a row of its own at that edge, apart from the tabs. For example, `tab_bar_position = "bottom"` with `tab_bar_status_position = "top"` puts the status on top and the tabs at the bottom. The row stays when no entry is visible, so panes do not resize as entries such as `zoom` come and go. Mode bars still replace only a bottom tab row. The default, `"with_tabs"`, keeps the status on the tab row.
+
 Configure an ordered tmux-style status area at the right edge of the tab row:
 
 ```toml

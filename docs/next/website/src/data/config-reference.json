@@ -1016,6 +1016,17 @@
           ]
         },
         {
+          "key": "ui.tab_bar_status_position",
+          "type": "enum",
+          "default": "\"with_tabs\"",
+          "description": "Draw the tab_bar_right status on the tab row, or on a row of its own at the top or bottom of the terminal panes.",
+          "values": [
+            "with_tabs",
+            "top",
+            "bottom"
+          ]
+        },
+        {
           "key": "ui.tab_bar_right",
           "type": "array",
           "default": "[]",

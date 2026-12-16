@@ -143,6 +143,7 @@ impl ClientShellConfig {
             sidebar_collapsed_mode: config.ui.sidebar_collapsed_mode,
             mobile_width_threshold: config.ui.mobile_width_threshold,
             tab_bar_position: config.ui.tab_bar_position,
+            tab_bar_status_position: config.ui.tab_bar_status_position,
             hide_tab_bar_when_single_tab: config.ui.hide_tab_bar_when_single_tab,
             spaces: config.ui.sidebar.spaces.clone(),
             agents: config.ui.sidebar.agents.clone(),
@@ -370,6 +371,7 @@ impl ClientShellConfig {
                 self.sidebar_collapsed_mode = ui.sidebar_collapsed_mode;
                 self.mobile_width_threshold = ui.mobile_width_threshold;
                 self.tab_bar_position = ui.tab_bar_position;
+                self.tab_bar_status_position = ui.tab_bar_status_position;
                 self.hide_tab_bar_when_single_tab = ui.hide_tab_bar_when_single_tab;
                 self.spaces = ui.sidebar.spaces.clone();
                 self.agents = ui.sidebar.agents.clone();
@@ -418,6 +420,7 @@ impl ClientShellConfig {
             return ClientShellLayout {
                 sidebar: Rect::default(),
                 tab_bar: Rect::default(),
+                status_bar: Rect::default(),
                 mobile_header: Rect::new(0, 0, cols, header_height),
                 pane_surface: Rect::new(0, header_height, cols, rows.saturating_sub(header_height)),
             };
@@ -440,30 +443,39 @@ impl ClientShellConfig {
         let main = Rect::new(sidebar_width, 0, cols.saturating_sub(sidebar_width), rows);
         let show_tab_bar = rows > 1 && !(self.hide_tab_bar_when_single_tab && tab_count == 1);
         let tab_height = u16::from(show_tab_bar);
-        let (tab_bar, pane_surface) = match self.tab_bar_position {
-            TabBarPositionConfig::Top => (
-                Rect::new(main.x, 0, main.width, tab_height),
-                Rect::new(
-                    main.x,
-                    tab_height,
-                    main.width,
-                    rows.saturating_sub(tab_height),
-                ),
-            ),
-            TabBarPositionConfig::Bottom => (
-                Rect::new(
-                    main.x,
-                    rows.saturating_sub(tab_height),
-                    main.width,
-                    tab_height,
-                ),
-                Rect::new(main.x, 0, main.width, rows.saturating_sub(tab_height)),
-            ),
+        // A status row of its own stays without entries: entries such as zoom come and go,
+        // and the row must not resize panes with them.
+        let status_height = u16::from(
+            self.tab_bar_status_position != crate::config::TabBarStatusPositionConfig::WithTabs
+                && rows.saturating_sub(tab_height) > 1,
+        );
+        let mut top = 0;
+        let mut bottom = rows;
+        let status_bar =
+            if self.tab_bar_status_position == crate::config::TabBarStatusPositionConfig::Bottom {
+                bottom = bottom.saturating_sub(status_height);
+                Rect::new(main.x, bottom, main.width, status_height)
+            } else {
+                top = status_height;
+                Rect::new(main.x, 0, main.width, status_height)
+            };
+        let tab_bar = match self.tab_bar_position {
+            TabBarPositionConfig::Top => {
+                let tab_bar = Rect::new(main.x, top, main.width, tab_height);
+                top = top.saturating_add(tab_height);
+                tab_bar
+            }
+            TabBarPositionConfig::Bottom => {
+                bottom = bottom.saturating_sub(tab_height);
+                Rect::new(main.x, bottom, main.width, tab_height)
+            }
         };
+        let pane_surface = Rect::new(main.x, top, main.width, bottom.saturating_sub(top));
 
         ClientShellLayout {
             sidebar: Rect::new(0, 0, sidebar_width, rows),
             tab_bar,
+            status_bar,
             mobile_header: Rect::default(),
             pane_surface,
         }

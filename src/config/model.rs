@@ -880,6 +880,15 @@ pub enum TabBarPositionConfig {
     Bottom,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum TabBarStatusPositionConfig {
+    #[default]
+    WithTabs,
+    Top,
+    Bottom,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PaneBordersConfig {
     #[default]
@@ -984,6 +993,9 @@ pub struct UiConfig {
     pub hide_tab_bar_when_single_tab: bool,
     /// Desktop tab row placement. Default: top.
     pub tab_bar_position: TabBarPositionConfig,
+    /// Where the tab_bar_right status is drawn: with_tabs, or a row of its own at the top or
+    /// bottom. Default: with_tabs.
+    pub tab_bar_status_position: TabBarStatusPositionConfig,
     /// Ordered entries shown at the right edge of the desktop tab row. Empty by default.
     pub tab_bar_right: Vec<TabBarRightEntryConfig>,
     /// Text inserted between visible right-side tab bar entries. Default: one space.
@@ -1220,6 +1232,7 @@ impl Default for UiConfig {
             show_agent_labels_on_pane_borders: false,
             hide_tab_bar_when_single_tab: false,
             tab_bar_position: TabBarPositionConfig::Top,
+            tab_bar_status_position: TabBarStatusPositionConfig::WithTabs,
             tab_bar_right: Vec::new(),
             tab_bar_right_separator: " ".into(),
             window_title: super::window_title::default_window_title(),
@@ -1691,6 +1704,23 @@ mobile_width_threshold = 96
         assert_eq!(config.ui.sidebar_min_width, 12);
         assert_eq!(config.ui.sidebar_max_width, 80);
         assert_eq!(config.ui.mobile_width_threshold, 96);
+    }
+
+    #[test]
+    fn tab_bar_status_position_defaults_with_tabs_and_parses_top_and_bottom() {
+        assert_eq!(
+            Config::default().ui.tab_bar_status_position,
+            TabBarStatusPositionConfig::WithTabs
+        );
+        for (value, expected) in [
+            ("with_tabs", TabBarStatusPositionConfig::WithTabs),
+            ("top", TabBarStatusPositionConfig::Top),
+            ("bottom", TabBarStatusPositionConfig::Bottom),
+        ] {
+            let config: Config =
+                toml::from_str(&format!("[ui]\ntab_bar_status_position = \"{value}\"")).unwrap();
+            assert_eq!(config.ui.tab_bar_status_position, expected);
+        }
     }
 
     #[test]

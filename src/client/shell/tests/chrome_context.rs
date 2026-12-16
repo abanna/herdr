@@ -527,3 +527,132 @@ fn close_confirmation_error_becomes_client_owned_overlay_and_stable_workspace_cl
             if params.workspace_id == "ws_1" && !params.close_group
     ));
 }
+
+fn status_row_shell(
+    tabs_at: crate::config::TabBarPositionConfig,
+    status_at: crate::config::TabBarStatusPositionConfig,
+    tab_count: usize,
+    status: Option<&str>,
+) -> ClientShellState {
+    let mut config = ClientShellConfig::from_config(&Config::default());
+    config.tab_bar_position = tabs_at;
+    config.tab_bar_status_position = status_at;
+    let mut state = ClientShellState::new(config);
+    let mut projected = snapshot();
+    for number in 2..=tab_count {
+        let mut tab = projected.tabs[0].clone();
+        tab.tab_id = format!("tab_{number}");
+        tab.number = number;
+        tab.label = number.to_string();
+        tab.focused = false;
+        projected.tabs.push(tab);
+    }
+    projected.tab_bar_right = status
+        .map(|text| crate::protocol::ClientShellTabStatusSegment {
+            text: text.into(),
+            accent: false,
+        })
+        .into_iter()
+        .collect();
+    state.set_snapshot(Box::new(projected));
+    state.set_pane_surface(surface());
+    state
+}
+
+fn rect_text(frame: &FrameData, rect: Rect) -> String {
+    frame_rows(frame)[usize::from(rect.y)]
+        .chars()
+        .skip(usize::from(rect.x))
+        .take(usize::from(rect.width))
+        .collect()
+}
+
+#[test]
+fn status_on_top_with_tabs_at_bottom_reserves_two_rows() {
+    use crate::config::{TabBarPositionConfig, TabBarStatusPositionConfig};
+
+    let mut state = status_row_shell(
+        TabBarPositionConfig::Bottom,
+        TabBarStatusPositionConfig::Top,
+        2,
+        Some("STATUS"),
+    );
+    let layout = state.layout(106, 20);
+    assert_eq!((layout.status_bar.y, layout.status_bar.height), (0, 1));
+    assert_eq!((layout.tab_bar.y, layout.tab_bar.height), (19, 1));
+    assert_eq!((layout.pane_surface.y, layout.pane_surface.height), (1, 18));
+    assert_eq!(layout.status_bar.width, layout.tab_bar.width);
+    assert_eq!(state.surface_size(106, 20).rows, 18);
+
+    let frame = state.compose(106, 20).expect("status row and tab row");
+    assert_eq!(rect_text(&frame, layout.status_bar).trim(), "STATUS");
+    assert!(!rect_text(&frame, layout.tab_bar).contains("STATUS"));
+    assert_eq!(state.hits.tabs.len(), 2);
+    assert!(state
+        .hits
+        .tabs
+        .iter()
+        .all(|(rect, _)| rect.y == layout.tab_bar.y));
+    assert_eq!(state.hits.new_tab.y, layout.tab_bar.y);
+}
+
+#[test]
+fn status_row_keeps_its_row_when_entries_come_and_go() {
+    use crate::config::{TabBarPositionConfig, TabBarStatusPositionConfig};
+
+    // The zoom entry, and a failed command entry, leave and rejoin the status; panes must not
+    // resize each time.
+    let mut state = status_row_shell(
+        TabBarPositionConfig::Top,
+        TabBarStatusPositionConfig::Bottom,
+        1,
+        None,
+    );
+    let layout = state.layout(106, 20);
+    assert_eq!((layout.status_bar.y, layout.status_bar.height), (19, 1));
+    assert_eq!((layout.tab_bar.y, layout.tab_bar.height), (0, 1));
+    let empty = state.surface_size(106, 20);
+    assert_eq!(empty.rows, 18);
+
+    let mut zoomed = state.snapshot.as_deref().expect("snapshot").clone();
+    zoomed.tab_bar_right = vec![crate::protocol::ClientShellTabStatusSegment {
+        text: "ZOOM".into(),
+        accent: true,
+    }];
+    state.set_snapshot(Box::new(zoomed));
+    assert_eq!(state.surface_size(106, 20), empty);
+    let frame = state.compose(106, 20).expect("zoomed status row");
+    assert_eq!(rect_text(&frame, layout.status_bar).trim(), "ZOOM");
+}
+
+#[test]
+fn mode_bar_replaces_only_the_bottom_tab_row() {
+    use crate::config::{TabBarPositionConfig, TabBarStatusPositionConfig};
+
+    let mut state = status_row_shell(
+        TabBarPositionConfig::Bottom,
+        TabBarStatusPositionConfig::Top,
+        2,
+        Some("STATUS"),
+    );
+    let mut update = state.snapshot.as_deref().expect("snapshot").clone();
+    update.update_available = Some("0.8.3".into());
+    state.set_snapshot(Box::new(update));
+    state.mode = ClientShellMode::Navigate;
+    let layout = state.layout(106, 20);
+    let frame = state.compose(106, 20).expect("navigate with a status row");
+    assert!(frame_rows(&frame)[19].contains("update ready"));
+    assert_eq!(rect_text(&frame, layout.status_bar).trim(), "STATUS");
+    assert!(state.hits.tabs.is_empty());
+}
+
+#[test]
+fn mobile_layout_ignores_status_position() {
+    let mut config = ClientShellConfig::from_config(&Config::default());
+    config.tab_bar_status_position = crate::config::TabBarStatusPositionConfig::Top;
+    let state = ClientShellState::new(config);
+    let layout = state.layout(44, 20);
+    assert!(layout.status_bar.is_empty());
+    assert_eq!(layout.mobile_header, Rect::new(0, 0, 44, 2));
+    assert_eq!(layout.pane_surface, Rect::new(0, 2, 44, 18));
+}
