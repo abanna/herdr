@@ -880,6 +880,15 @@ pub enum TabBarPositionConfig {
     Bottom,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum TabBarTabsConfig {
+    #[default]
+    Always,
+    Auto,
+    Never,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PaneBordersConfig {
     #[default]
@@ -984,6 +993,8 @@ pub struct UiConfig {
     pub hide_tab_bar_when_single_tab: bool,
     /// Desktop tab row placement. Default: top.
     pub tab_bar_position: TabBarPositionConfig,
+    /// When the desktop tab strip is drawn: always, auto (not with one tab), or never. Default: always.
+    pub tab_bar_tabs: TabBarTabsConfig,
     /// Ordered entries shown at the right edge of the desktop tab row. Empty by default.
     pub tab_bar_right: Vec<TabBarRightEntryConfig>,
     /// Text inserted between visible right-side tab bar entries. Default: one space.
@@ -1220,6 +1231,7 @@ impl Default for UiConfig {
             show_agent_labels_on_pane_borders: false,
             hide_tab_bar_when_single_tab: false,
             tab_bar_position: TabBarPositionConfig::Top,
+            tab_bar_tabs: TabBarTabsConfig::Always,
             tab_bar_right: Vec::new(),
             tab_bar_right_separator: " ".into(),
             window_title: super::window_title::default_window_title(),
@@ -1691,6 +1703,20 @@ mobile_width_threshold = 96
         assert_eq!(config.ui.sidebar_min_width, 12);
         assert_eq!(config.ui.sidebar_max_width, 80);
         assert_eq!(config.ui.mobile_width_threshold, 96);
+    }
+
+    #[test]
+    fn tab_bar_tabs_defaults_always_and_parses_auto_and_never() {
+        assert_eq!(Config::default().ui.tab_bar_tabs, TabBarTabsConfig::Always);
+        for (value, expected) in [
+            ("always", TabBarTabsConfig::Always),
+            ("auto", TabBarTabsConfig::Auto),
+            ("never", TabBarTabsConfig::Never),
+        ] {
+            let config: Config =
+                toml::from_str(&format!("[ui]\ntab_bar_tabs = \"{value}\"")).unwrap();
+            assert_eq!(config.ui.tab_bar_tabs, expected);
+        }
     }
 
     #[test]

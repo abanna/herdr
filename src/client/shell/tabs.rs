@@ -21,6 +21,15 @@ pub(crate) fn render_tab_bar(
         .iter()
         .filter(|tab| Some(tab.workspace_id.as_str()) == snapshot.focused_workspace_id.as_deref())
         .collect::<Vec<_>>();
+    let show_strip = match config.tab_bar_tabs {
+        crate::config::TabBarTabsConfig::Always => true,
+        crate::config::TabBarTabsConfig::Auto => tabs.len() > 1,
+        crate::config::TabBarTabsConfig::Never => false,
+    };
+    if !show_strip {
+        render_tab_bar_status(buffer, area, snapshot, palette, false);
+        return;
+    }
     let desired_widths = tabs
         .iter()
         .map(|tab| {
@@ -220,7 +229,7 @@ pub(crate) fn render_tab_bar(
             );
         }
     }
-    render_tab_bar_status(buffer, area, snapshot, palette);
+    render_tab_bar_status(buffer, area, snapshot, palette, true);
 }
 
 pub(crate) fn tab_bar_status_width(snapshot: &ClientShellSnapshot) -> u16 {
@@ -234,18 +243,27 @@ pub(crate) fn tab_bar_status_width(snapshot: &ClientShellSnapshot) -> u16 {
     )
 }
 
-fn tab_bar_status_area(snapshot: &ClientShellSnapshot, area: Rect) -> Option<Rect> {
+/// The status area at the row's right edge. Beside a tab strip it yields to the strip on a
+/// narrow row; alone it needs only its own width.
+fn tab_bar_status_area(
+    snapshot: &ClientShellSnapshot,
+    area: Rect,
+    beside_strip: bool,
+) -> Option<Rect> {
     let width = tab_bar_status_width(snapshot);
     if width == 0 {
         return None;
     }
-    let reserved = width.saturating_add(1);
-    (area.width.saturating_sub(reserved) >= MIN_TAB_STRIP_WIDTH)
-        .then(|| Rect::new(area.right().saturating_sub(width), area.y, width, 1))
+    let fits = if beside_strip {
+        area.width.saturating_sub(width.saturating_add(1)) >= MIN_TAB_STRIP_WIDTH
+    } else {
+        area.width >= width
+    };
+    fits.then(|| Rect::new(area.right().saturating_sub(width), area.y, width, 1))
 }
 
 fn tab_bar_content_area(snapshot: &ClientShellSnapshot, area: Rect) -> Rect {
-    let reserved = tab_bar_status_area(snapshot, area)
+    let reserved = tab_bar_status_area(snapshot, area, true)
         .map(|status| status.width.saturating_add(1))
         .unwrap_or(0);
     Rect {
@@ -259,8 +277,9 @@ fn render_tab_bar_status(
     area: Rect,
     snapshot: &ClientShellSnapshot,
     palette: &Palette,
+    beside_strip: bool,
 ) {
-    let Some(status) = tab_bar_status_area(snapshot, area) else {
+    let Some(status) = tab_bar_status_area(snapshot, area, beside_strip) else {
         return;
     };
     let separator_width = display_width(&snapshot.tab_bar_right_separator);

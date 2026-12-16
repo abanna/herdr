@@ -318,6 +318,10 @@ const DEFAULT_CONFIG: &str = r##"# herdr configuration
 # Desktop tab row placement: "top" or "bottom".
 # tab_bar_position = "top"
 
+# When to draw the tab strip: "always", "auto" (not while a workspace has one tab),
+# or "never". Without the strip the row keeps the tab_bar_right status.
+# tab_bar_tabs = "always"
+
 # Ordered status entries at the right edge of the desktop tab bar.
 # Supported types: zoom, hostname, datetime, text, and command.
 # Hostname, datetime, and command entries resolve on the Herdr server.

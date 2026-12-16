@@ -527,3 +527,102 @@ fn close_confirmation_error_becomes_client_owned_overlay_and_stable_workspace_cl
             if params.workspace_id == "ws_1" && !params.close_group
     ));
 }
+
+fn tab_strip_shell(
+    tabs: crate::config::TabBarTabsConfig,
+    tab_count: usize,
+    status: Option<&str>,
+) -> ClientShellState {
+    let mut config = ClientShellConfig::from_config(&Config::default());
+    config.tab_bar_tabs = tabs;
+    let mut state = ClientShellState::new(config);
+    let mut projected = snapshot();
+    for number in 2..=tab_count {
+        let mut tab = projected.tabs[0].clone();
+        tab.tab_id = format!("tab_{number}");
+        tab.number = number;
+        tab.label = number.to_string();
+        tab.focused = false;
+        projected.tabs.push(tab);
+    }
+    projected.tab_bar_right = status
+        .map(|text| crate::protocol::ClientShellTabStatusSegment {
+            text: text.into(),
+            accent: false,
+        })
+        .into_iter()
+        .collect();
+    state.set_snapshot(Box::new(projected));
+    state.set_pane_surface(surface());
+    state
+}
+
+/// The text of the desktop tab row, without the sidebar beside it.
+fn tab_row_text(state: &mut ClientShellState, cols: u16, rows: u16) -> String {
+    let frame = state.compose(cols, rows).expect("shell frame");
+    let row = state.layout(cols, rows).tab_bar;
+    assert_eq!(row.height, 1, "the tab row is reserved");
+    frame_rows(&frame)[usize::from(row.y)]
+        .chars()
+        .skip(usize::from(row.x))
+        .take(usize::from(row.width))
+        .collect()
+}
+
+#[test]
+fn never_tabs_draws_status_only_and_no_tab_hits() {
+    let mut state = tab_strip_shell(crate::config::TabBarTabsConfig::Never, 2, Some("STATUS"));
+    let row = tab_row_text(&mut state, 106, 20);
+    assert_eq!(row.trim(), "STATUS");
+    assert!(state.hits.tabs.is_empty());
+    assert!(state.hits.new_tab.is_empty());
+    assert!(state.hits.tab_scroll_left.is_empty());
+    assert!(state.hits.tab_scroll_right.is_empty());
+}
+
+#[test]
+fn auto_tabs_hides_the_strip_for_one_tab_and_restores_it_for_two() {
+    let mut one = tab_strip_shell(crate::config::TabBarTabsConfig::Auto, 1, Some("STATUS"));
+    assert_eq!(tab_row_text(&mut one, 106, 20).trim(), "STATUS");
+    assert!(one.hits.tabs.is_empty());
+    assert!(one.hits.new_tab.is_empty());
+
+    let mut two = tab_strip_shell(crate::config::TabBarTabsConfig::Auto, 2, Some("STATUS"));
+    let row = tab_row_text(&mut two, 106, 20);
+    assert!(row.contains("STATUS"));
+    assert_eq!(two.hits.tabs.len(), 2);
+    assert!(!two.hits.new_tab.is_empty());
+}
+
+#[test]
+fn status_only_row_shows_status_in_a_narrow_terminal() {
+    use crate::config::TabBarTabsConfig;
+
+    let width = tab_strip_shell(TabBarTabsConfig::Always, 2, None)
+        .layout(106, 20)
+        .tab_bar
+        .width;
+    // Too wide to share the row with a tab strip, narrow enough to fit alone.
+    let status = format!("{:X<1$}", "STATUS", usize::from(width - 10));
+
+    let mut with_tabs = tab_strip_shell(TabBarTabsConfig::Always, 2, Some(&status));
+    assert!(!tab_row_text(&mut with_tabs, 106, 20).contains("STATUS"));
+    assert_eq!(with_tabs.hits.tabs.len(), 2);
+
+    let mut status_only = tab_strip_shell(TabBarTabsConfig::Never, 2, Some(&status));
+    assert_eq!(tab_row_text(&mut status_only, 106, 20).trim(), status);
+}
+
+#[test]
+fn never_tabs_keeps_the_row_without_status_and_single_tab_hiding_still_drops_it() {
+    use crate::config::TabBarTabsConfig;
+
+    // Status entries come and go (zoom, failed commands); the row must not resize panes.
+    let mut empty = tab_strip_shell(TabBarTabsConfig::Never, 2, None);
+    assert_eq!(tab_row_text(&mut empty, 106, 20).trim(), "");
+    assert!(empty.hits.tabs.is_empty());
+
+    let mut single = tab_strip_shell(TabBarTabsConfig::Never, 1, Some("STATUS"));
+    single.config.hide_tab_bar_when_single_tab = true;
+    assert!(single.layout(106, 20).tab_bar.is_empty());
+}
